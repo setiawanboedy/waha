@@ -5,9 +5,10 @@ This project is configured for a production-oriented Docker deployment based on 
 ## What Is Set Up
 
 - WAHA runs from `docker-compose.prod.yaml`.
-- The Docker image uses the official `devlikeapro/waha:2026.4.3` release.
+- The Docker image uses the official `devlikeapro/waha:latest-2026.4.3` release.
 - WAHA is available only on the internal Docker network and is not published to the host.
-- Nginx runs as a separate Docker container and is the only public entrypoint on ports `80` and `443`.
+- Nginx runs as a separate Docker container and listens on `127.0.0.1:4444`.
+- Cloudflare Zero Trust / Tunnel should forward `waha.yubee.id` to `http://127.0.0.1:4444`.
 - API access requires `X-Api-Key`.
 - `.env` stores `WAHA_API_KEY` as a SHA512 hash.
 - Dashboard is enabled with a strong generated password.
@@ -28,13 +29,6 @@ Set the public URL in `.env`:
 WAHA_BASE_URL=https://waha.yubee.id
 ```
 
-Before starting, update `deploy/nginx/waha.conf`:
-
-- place your TLS files under:
-  - `deploy/nginx/certs/live/waha.yubee.id/fullchain.pem`
-  - `deploy/nginx/certs/live/waha.yubee.id/privkey.pem`
-- if you use ACME webroot validation, serve the challenge files from `deploy/nginx/www`
-
 Start the stack:
 
 ```bash
@@ -48,13 +42,19 @@ docker compose -f docker-compose.prod.yaml ps
 docker compose -f docker-compose.prod.yaml logs --since 1h
 ```
 
+Configure Cloudflare Zero Trust / Tunnel to send `waha.yubee.id` to:
+
+```bash
+http://127.0.0.1:4444
+```
+
 Send the configured plain API key as:
 
 ```bash
 X-Api-Key: <plain-api-key>
 ```
 
-Nginx proxies traffic to `http://waha:3000` over the internal Docker network, so WAHA itself is not exposed on a host port.
+Nginx proxies traffic to `http://waha:3000` over the internal Docker network, while Cloudflare handles public TLS at the edge.
 
 ## Security Checks
 
@@ -91,6 +91,7 @@ docker compose -f docker-compose.prod.yaml up -d
 
 - Put firewall rules in front of Nginx and allow only ports `80` and `443`.
 - Keep WAHA unpublished from the host and reachable only through the Docker network.
+- Keep Nginx bound to `127.0.0.1:4444` unless another local service such as `cloudflared` needs a different bind.
 - Keep Swagger disabled unless actively needed.
 - Rotate the API key, dashboard password, and Swagger password periodically.
 - Use session-scoped API keys from Dashboard/Keys API for integrations instead of sharing the admin API key.

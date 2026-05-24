@@ -3,7 +3,7 @@
 
 services:
   waha:
-    image: devlikeapro/waha:2026.4.3
+    image: devlikeapro/waha:latest-2026.4.3
     container_name: waha
     restart: unless-stopped
     init: true
@@ -41,12 +41,9 @@ services:
       waha:
         condition: service_healthy
     ports:
-      - '80:80'
-      - '443:443'
+      - '127.0.0.1:4444:4444'
     volumes:
       - './deploy/nginx/waha.conf:/etc/nginx/conf.d/default.conf:ro'
-      - './deploy/nginx/certs:/etc/letsencrypt:ro'
-      - './deploy/nginx/www:/var/www/certbot:ro'
     tmpfs:
       - /var/cache/nginx
       - /var/run
