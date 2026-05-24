@@ -57,3 +57,8 @@ lerna-debug.log*
 !.vscode/tasks.json
 !.vscode/launch.json
 !.vscode/extensions.json
+
+deploy/nginx/certs/*
+!deploy/nginx/certs/.gitkeep
+deploy/nginx/www/*
+!deploy/nginx/www/.gitkeep

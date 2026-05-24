@@ -1,0 +1,62 @@
+# Production-oriented WAHA deployment.
+# Docs: https://waha.devlike.pro/blog/waha-on-docker/
+
+services:
+  waha:
+    image: devlikeapro/waha:2026.4.3
+    container_name: waha
+    restart: unless-stopped
+    init: true
+    env_file:
+      - .env
+    expose:
+      - '3000'
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    volumes:
+      - './sessions:/app/.sessions'
+      - './media:/app/.media'
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - "node -e \"fetch('http://127.0.0.1:3000/ping').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))\""
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    logging:
+      driver: json-file
+      options:
+        max-size: 100m
+        max-file: '10'
+    security_opt:
+      - no-new-privileges:true
+
+  nginx:
+    image: nginx:1.28-alpine
+    container_name: waha-nginx
+    restart: unless-stopped
+    depends_on:
+      waha:
+        condition: service_healthy
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - './deploy/nginx/waha.conf:/etc/nginx/conf.d/default.conf:ro'
+      - './deploy/nginx/certs:/etc/letsencrypt:ro'
+      - './deploy/nginx/www:/var/www/certbot:ro'
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+    logging:
+      driver: json-file
+      options:
+        max-size: 100m
+        max-file: '10'
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+
+volumes: {}
