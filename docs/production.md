@@ -13,7 +13,7 @@ This project is configured for a production-oriented Docker deployment based on 
 - API access requires `X-Api-Key`.
 - `.env.production` stores `WAHA_API_KEY` as a SHA512 hash.
 - Dashboard is enabled with a strong generated password.
-- Swagger is disabled by default for production.
+- Swagger is disabled by default for production and uses a separate password.
 - Session data persists in `./sessions`.
 - Media data persists in `./media`.
 - Logs use JSON format and Docker log rotation.
