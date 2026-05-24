@@ -4,13 +4,14 @@ This project is configured for a production-oriented Docker deployment based on 
 
 ## What Is Set Up
 
+- Local development uses `docker-compose.local.yaml` with `.env.local`.
 - WAHA runs from `docker-compose.prod.yaml`.
 - The Docker image uses the official `devlikeapro/waha:latest-2026.4.3` release.
 - WAHA is available only on the internal Docker network and is not published to the host.
 - Nginx runs as a separate Docker container and listens on `127.0.0.1:4444`.
 - Cloudflare Zero Trust / Tunnel should forward `waha.yubee.id` to `http://127.0.0.1:4444`.
 - API access requires `X-Api-Key`.
-- `.env` stores `WAHA_API_KEY` as a SHA512 hash.
+- `.env.production` stores `WAHA_API_KEY` as a SHA512 hash.
 - Dashboard is enabled with a strong generated password.
 - Swagger is disabled by default for production.
 - Session data persists in `./sessions`.
@@ -19,11 +20,29 @@ This project is configured for a production-oriented Docker deployment based on 
 - QR codes are not printed to logs.
 - `/ping` and `/health` are excluded from API key auth for health checks.
 - Active Nginx config is in `deploy/nginx/waha.conf`.
+- Local Nginx config is in `deploy/nginx/waha.local.conf`.
 - Nginx applies basic rate limiting to `/api/` and `/dashboard/`.
+
+## Local
+
+Start the local stack:
+
+```bash
+docker compose -f docker-compose.local.yaml up -d
+```
+
+Local URLs:
+
+```bash
+http://localhost:4444/
+http://localhost:4444/dashboard/
+```
+
+Local mode uses `.env.local` and injects the plain API key only for localhost dashboard/API convenience.
 
 ## First Deploy
 
-Set the public URL in `.env`:
+Set the public URL in `.env.production`:
 
 ```bash
 WAHA_BASE_URL=https://waha.yubee.id
@@ -54,7 +73,7 @@ Send the configured plain API key as:
 X-Api-Key: <plain-api-key>
 ```
 
-Nginx proxies traffic to `http://waha:3000` over the internal Docker network, while Cloudflare handles public TLS at the edge.
+Nginx proxies traffic to `http://waha:3000` over the internal Docker network, while Cloudflare handles public TLS at the edge. Production does not inject the API key at the proxy layer.
 
 ## Security Checks
 

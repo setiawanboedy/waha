@@ -1,0 +1,66 @@
+# Local-oriented WAHA deployment.
+
+services:
+  waha:
+    image: devlikeapro/waha
+    container_name: waha-local
+    restart: unless-stopped
+    init: true
+    env_file:
+      - .env.local
+    expose:
+      - '3000'
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    volumes:
+      - './sessions:/app/.sessions'
+      - './media:/app/.media'
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - "node -e \"fetch('http://127.0.0.1:3000/ping').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))\""
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    logging:
+      driver: json-file
+      options:
+        max-size: 100m
+        max-file: '10'
+    networks:
+      - universal
+    security_opt:
+      - no-new-privileges:true
+
+  nginx:
+    image: nginx:1.28-alpine
+    container_name: waha-local-nginx
+    restart: unless-stopped
+    depends_on:
+      waha:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:4444:4444'
+    volumes:
+      - './deploy/nginx/waha.local.conf:/etc/nginx/conf.d/default.conf:ro'
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+    logging:
+      driver: json-file
+      options:
+        max-size: 100m
+        max-file: '10'
+    networks:
+      - universal
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+
+volumes: {}
+
+networks:
+  universal:
+    external: true

@@ -3,12 +3,12 @@
 
 services:
   waha:
-    image: devlikeapro/waha:latest-2026.4.3
+    image: devlikeapro/waha
     container_name: waha
     restart: unless-stopped
     init: true
     env_file:
-      - .env
+      - .env.production
     expose:
       - '3000'
     dns:
@@ -30,6 +30,8 @@ services:
       options:
         max-size: 100m
         max-file: '10'
+    networks:
+      - universal
     security_opt:
       - no-new-privileges:true
 
@@ -52,8 +54,14 @@ services:
       options:
         max-size: 100m
         max-file: '10'
+    networks:
+      - universal
     read_only: true
     security_opt:
       - no-new-privileges:true
 
 volumes: {}
+
+networks:
+  universal:
+    external: true

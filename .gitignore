@@ -2,6 +2,8 @@ openapi.json
 tmp/*
 src/core/engines/gows/proto
 .env
+.env.local
+.env.production
 .envs/*
 *.heapsnapshot
 .yarn
