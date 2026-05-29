@@ -38,6 +38,14 @@ http://localhost:4444/
 http://localhost:4444/dashboard/
 ```
 
+Production dashboard URL (use HTTPS and the trailing slash):
+
+```bash
+https://waha.yubee.id/dashboard/
+```
+
+Do not use `http://waha.yubee.id/dashboard` without the trailing slash in production. WAHA may redirect to port `4444`, which is only bound on the server host and is not reachable through Cloudflare.
+
 Local mode uses `.env.local` and injects the plain API key only for localhost dashboard/API convenience.
 
 ## First Deploy
