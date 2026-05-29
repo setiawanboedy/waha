@@ -10,8 +10,8 @@ This project is configured for a production-oriented Docker deployment based on 
 - WAHA is available only on the internal Docker network and is not published to the host.
 - Nginx runs as a separate Docker container and listens on `127.0.0.1:4444`.
 - Cloudflare Zero Trust / Tunnel should forward `waha.yubee.id` to `http://127.0.0.1:4444`.
-- API access requires `X-Api-Key`.
-- `.env.production` stores `WAHA_API_KEY` as a SHA512 hash.
+- API access requires `X-Api-Key` (integrations send the header themselves).
+- `.env.production` stores `WAHA_API_KEY` as a SHA512 hash and `WAHA_API_KEY_PLAIN` for nginx dashboard proxying.
 - Dashboard is enabled with a strong generated password.
 - Swagger is disabled by default for production and uses a separate password.
 - Session data persists in `./sessions`.
@@ -46,7 +46,7 @@ https://waha.yubee.id/dashboard/
 
 Do not use `http://waha.yubee.id/dashboard` without the trailing slash in production. WAHA may redirect to port `4444`, which is only bound on the server host and is not reachable through Cloudflare.
 
-Local mode uses `.env.local` and injects the plain API key only for localhost dashboard/API convenience.
+Local mode uses `.env.local` and injects the plain API key in `deploy/nginx/waha.local.conf`. Production injects it from `WAHA_API_KEY_PLAIN` via `deploy/nginx/waha.conf.template`.
 
 ## First Deploy
 
@@ -81,7 +81,32 @@ Send the configured plain API key as:
 X-Api-Key: <plain-api-key>
 ```
 
-Nginx proxies traffic to `http://waha:3000` over the internal Docker network, while Cloudflare handles public TLS at the edge. Production does not inject the API key at the proxy layer.
+Nginx proxies traffic to `http://waha:3000` over the internal Docker network, while Cloudflare handles public TLS at the edge.
+
+## Dashboard API key (nginx injection)
+
+Dashboard login (`WAHA_DASHBOARD_USERNAME` / `WAHA_DASHBOARD_PASSWORD`) is separate from API auth. The browser calls `/api/...` without sending `X-Api-Key` unless you configure it in the dashboard UI.
+
+Production nginx injects the plain key on `/api/` and `/ws` (same idea as local) using `WAHA_API_KEY_PLAIN` from `.env.production`. Add it next to the hashed `WAHA_API_KEY`:
+
+```bash
+WAHA_API_KEY=sha512:<hash>
+WAHA_API_KEY_PLAIN=<same-plain-key-used-for-curl>
+```
+
+Recreate nginx after changing the key:
+
+```bash
+docker compose -f docker-compose.prod.yaml up -d nginx
+```
+
+Verify (should be 200 without sending a header yourself; nginx adds it):
+
+```bash
+curl -i https://waha.yubee.id/api/version
+```
+
+If you still see `401`, `WAHA_API_KEY_PLAIN` is missing, wrong, or nginx was not recreated. Anyone who can reach `/api/` through your edge receives full API access via this header injection, so keep Cloudflare Access / firewall restrictions in place.
 
 ## Security Checks
 

@@ -42,10 +42,14 @@ services:
     depends_on:
       waha:
         condition: service_healthy
+    env_file:
+      - .env.production
+    environment:
+      NGINX_ENVSUBST_FILTER: WAHA_API_KEY_PLAIN
     ports:
       - '127.0.0.1:4444:4444'
     volumes:
-      - './deploy/nginx/waha.conf:/etc/nginx/conf.d/default.conf:ro'
+      - './deploy/nginx/waha.conf.template:/etc/nginx/templates/default.conf.template:ro'
     tmpfs:
       - /var/cache/nginx
       - /var/run
@@ -56,7 +60,6 @@ services:
         max-file: '10'
     networks:
       - universal
-    read_only: true
     security_opt:
       - no-new-privileges:true
 

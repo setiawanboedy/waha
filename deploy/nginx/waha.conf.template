@@ -1,0 +1,177 @@
+# Nginx config for Cloudflare Zero Trust -> waha.yubee.id
+
+limit_req_zone $binary_remote_addr zone=waha_api_per_ip:10m rate=10r/s;
+limit_req_zone $binary_remote_addr zone=waha_dashboard_per_ip:10m rate=30r/s;
+
+map $http_upgrade $connection_upgrade {
+  default upgrade;
+  '' close;
+}
+
+upstream waha_upstream {
+  server waha:3000;
+  keepalive 32;
+}
+
+server {
+  listen 4444;
+  listen [::]:4444;
+  server_name waha.yubee.id;
+
+  # Cloudflare terminates TLS; nginx listens on 4444 internally only.
+  port_in_redirect off;
+
+  add_header X-Content-Type-Options nosniff always;
+  add_header Referrer-Policy no-referrer always;
+  add_header X-Frame-Options SAMEORIGIN always;
+  add_header X-XSS-Protection "1; mode=block" always;
+
+  location = /ping {
+    proxy_pass http://waha_upstream;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_buffering off;
+    proxy_read_timeout 60s;
+    proxy_redirect off;
+  }
+
+  location = /health {
+    proxy_pass http://waha_upstream;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_buffering off;
+    proxy_read_timeout 60s;
+    proxy_redirect off;
+  }
+
+  location ^~ /dashboard/_nuxt/ {
+    proxy_pass http://waha_upstream;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-Ssl on;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_buffering off;
+    proxy_read_timeout 36000s;
+    proxy_redirect off;
+    client_max_body_size 0;
+  }
+
+  location ^~ /dashboard/themes/ {
+    proxy_pass http://waha_upstream;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-Ssl on;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_buffering off;
+    proxy_read_timeout 36000s;
+    proxy_redirect off;
+    client_max_body_size 0;
+  }
+
+  location = /dashboard {
+    return 301 https://$host/dashboard/;
+  }
+
+  location = /dashboard/favicon.ico {
+    proxy_pass http://waha_upstream;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-Ssl on;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_buffering off;
+    proxy_read_timeout 36000s;
+    proxy_redirect off;
+    client_max_body_size 0;
+  }
+
+  location /dashboard/ {
+    limit_req zone=waha_dashboard_per_ip burst=100 nodelay;
+
+    proxy_pass http://waha_upstream;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-Ssl on;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_buffering off;
+    proxy_read_timeout 36000s;
+    proxy_redirect off;
+    client_max_body_size 0;
+  }
+
+  location /ws {
+    proxy_pass http://waha_upstream;
+    proxy_set_header X-Api-Key ${WAHA_API_KEY_PLAIN};
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-Ssl on;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_read_timeout 36000s;
+    proxy_send_timeout 36000s;
+    proxy_buffering off;
+    proxy_cache off;
+    proxy_redirect off;
+  }
+
+  location /api/ {
+    limit_req zone=waha_api_per_ip burst=30 nodelay;
+
+    proxy_pass http://waha_upstream;
+    proxy_set_header X-Api-Key ${WAHA_API_KEY_PLAIN};
+    proxy_pass_header Authorization;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-Ssl on;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_buffering off;
+    proxy_read_timeout 36000s;
+    proxy_redirect off;
+    client_max_body_size 0;
+  }
+
+  location / {
+    proxy_pass http://waha_upstream;
+    proxy_pass_header Authorization;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-Ssl on;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_buffering off;
+    proxy_read_timeout 36000s;
+    proxy_redirect off;
+    client_max_body_size 0;
+  }
+}
